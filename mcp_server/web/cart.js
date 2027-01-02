@@ -16,6 +16,8 @@
     const first=shown;shown+=100;search();
     $('#pick').selectedIndex=first;$('#pick').focus();
   };
+  const qtyNote=el('small','');
+  qtyNote.setAttribute('role','status');$('#basket').after(qtyNote);
   function resetMatches(){shown=100;search()}
   function records(text,maxCells=Infinity) {
     const rows=[];
@@ -250,7 +252,7 @@
     moreMatches.hidden=found.length<=shown;
   }
   function render(){
-    feedback.textContent='';
+    feedback.textContent=qtyNote.textContent='';
     const basket=$('#basket');basket.replaceChildren();
     for(const [sku,qty] of cart){
       const p=catalog.get(sku), row=el('div','','product'), name=el('div','','identity');
@@ -260,14 +262,23 @@
         const b=el('button',label);
         b.setAttribute('aria-label',word+' '+sku);b.onclick=action;return b;
       }
-      const val=el('output',qty);
+      const val=el('input','');
+      val.type='number';val.min=1;val.max=50;val.value=qty;
+      val.setAttribute('aria-label','Quantity of '+p.name);
       const minus=control('−','Decrease',()=>adjust(-1)), plus=control('+','Increase',()=>adjust(1));
-      function adjust(by){
+      function adjust(by){setQty(cart.get(sku)+by)}
+      function setQty(q){
         clearFixtureNotice();
-        feedback.textContent='';
-        const q=cart.get(sku)+by;
-        cart.set(sku,q);val.textContent=q;minus.disabled=q<=1;plus.disabled=q>=50;check();
+        feedback.textContent=qtyNote.textContent='';
+        cart.set(sku,q);val.value=q;minus.disabled=q<=1;plus.disabled=q>=50;check();
       }
+      // On change, not on input: typing 40 must not pass through 4.
+      val.onchange=()=>{
+        const q=Number(val.value);
+        if(Number.isInteger(q)&&q>=1&&q<=50)return setQty(q);
+        val.value=cart.get(sku);
+        qtyNote.textContent=p.name+': enter a whole number from 1 to 50. Kept '+val.value+'.';
+      };
       minus.disabled=qty===1;plus.disabled=qty===50;
       step.append(minus,val,plus);
       const remove=control('×','Remove',()=>{clearFixtureNotice();cart.delete(sku);render()});

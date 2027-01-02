@@ -1070,3 +1070,31 @@ def test_cart_picker_show_more_reaches_every_match():
         upload()
         showing(100, 125)
         browser.close()
+
+
+def test_cart_quantity_can_be_typed():
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"))
+        page = browser.new_page()
+        page.route("**/*", lambda route: route.abort())
+        page.set_content(landing("localhost:8765", True))
+        page.locator('nav a[href="#cart"]').click()
+
+        quantity = page.get_by_role("spinbutton", name="Quantity of Grid notebook")
+        gross = page.locator("#gross")
+
+        quantity.fill("40")
+        quantity.press("Tab")
+        pw.expect(gross).to_have_text("\u20b911,090")
+
+        for wrong in ("51", ""):
+            quantity.fill(wrong)
+            quantity.press("Tab")
+            pw.expect(quantity).to_have_value("40")
+            pw.expect(gross).to_have_text("\u20b911,090")
+            pw.expect(page.get_by_text("Grid notebook: enter a whole number from 1 to 50. Kept 40.")).to_be_visible()
+
+        page.get_by_role("button", name="Decrease PAD-21").click()
+        pw.expect(quantity).to_have_value("39")
+        pw.expect(gross).to_have_text("\u20b910,815")
+        browser.close()
